@@ -2,16 +2,16 @@ import { api } from './api';
 import type { Club, PaginatedResponse, CreateClubPayload, UpdateClubPayload, ClubDetailResponse } from '../types/club';
 
 export const clubService = {
-    async getClubs(page = 1, limit = 10): Promise<PaginatedResponse<Club>> {
+    async getClubs(page = 1, limit = 10, search=''): Promise<PaginatedResponse<Club>> {
         const response = await api.get<PaginatedResponse<Club>>('/clubs', {
-            params: {page, limit},
+            params: {page, limit, ...(search.trim() ? {search: search.trim()} : {})},
         });
         return response.data;
     },
 
     async getClubById(id: number): Promise<Club> {
-        const response = await api.get<ClubDetailResponse>(`/clubs/${id}`);
-        return response.data.data;
+        const response = await api.get<Club>(`/clubs/${id}`);
+        return response.data;
     },
 
     async createClub(payload: CreateClubPayload): Promise<Club> {

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { clubService } from '../services/clubService';
 import type { Club, PaginationMeta, CreateClubPayload } from '../types/club';
+import { useToast } from '../composables/useToast';
 
 const isAdmin = computed(() => authStore.user?.role?.toUpperCase() === 'ADMIN');
 const showForm = ref(false);
@@ -15,6 +16,11 @@ const form = ref<CreateClubPayload>({
   name: '',
   description: '',
 });
+
+const searchQuery = ref('');
+let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+const toast = useToast()
 
 const clubs = ref<Club[]>([]);
 const isLoading = ref<boolean>(true);
@@ -68,15 +74,18 @@ async function handleSubmit() {
 
     if (editingId.value === null) {
       await clubService.createClub(payload);
+      toast.success('สร้างชมรมสำเร็จ');
       await fetchClubs(1);
     } else {
       await clubService.updateClub(editingId.value, payload);
+      toast.success('อัปเดตข้อมูลชมรมสำเร็จ');
       await fetchClubs(meta.value.page);
 
       closeForm();
     }
   } catch (err: any) {
     formError.value = err?.response?.data?.error || 'บันทึกข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    toast.error(formError.value);
   } finally {
     isSubmitting.value = false;
   }
@@ -86,7 +95,7 @@ async function fetchClubs(page = 1) {
   isLoading.value = true;
   errorMessage.value = null;
   try {
-    const result = await clubService.getClubs(page, meta.value.limit);
+    const result = await clubService.getClubs(page, meta.value.limit, searchQuery.value);
     clubs.value = result.data;
     meta.value = result.meta;
   } catch (err: any) {
@@ -94,6 +103,17 @@ async function fetchClubs(page = 1) {
   } finally {
     isLoading.value = false;
   }
+};
+
+watch(searchQuery, () => {
+  if (debounceTimer) clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(() => {
+    fetchClubs(1);
+  }, 350);
+});
+
+function clearSearch() {
+  searchQuery.value = '';
 };
 
 const deletingId = ref<number | null>(null);
@@ -107,10 +127,12 @@ async function handleDelete(club: Club) {
 
   try {
     await clubService.deleteClub(club.id);
+    toast.success(`ลบชมรม "${club.name}" แล้ว`)
     const targetPage = clubs.value.length === 1 && meta.value.page > 1 ? meta.value.page - 1 : meta.value.page;
     await fetchClubs(targetPage);
   } catch (err: any) {
     err?.response?.data?.error || 'ลบชมรมไม่สำเร็จ กรุณาลองใหม่';
+    toast.error(errorMessage.value);
   } finally {
     deletingId.value = null;
   }
@@ -126,9 +148,21 @@ async function handleLogout() {
   router.push('/login');
 }
 
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && showForm.value) {
+    closeForm();
+  }
+}
+
 onMounted(() => {
   fetchClubs(1);
+  window.addEventListener('keydown', handleKeydown);
 });
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
+  if(debounceTimer) clearTimeout(debounceTimer);
+})
 </script>
 
 <template>
@@ -143,7 +177,7 @@ onMounted(() => {
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button @click="fetchClubs(meta.page)"
             class="px-3 py-2 text-sm font-medium bg-orange-600 text-white rounded-lg hover:bg-orange-700 cursor-pointer">
             Refresh
@@ -158,6 +192,19 @@ onMounted(() => {
           </button>
         </div>
       </header>
+
+      <!-- Search Bar -->
+      <div class="mb-6 flex items-center gap-2">
+        <div class="relative flex-1">
+          <input v-model="searchQuery" type="text" placeholder="ค้นหาชื่อชมรม..."
+            class="w-full px-4 py-2 pr-10 bg-white border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button v-if="searchQuery" @click="clearSearch" type="button"
+            class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+            title="ล้างคำค้นหา">
+            ✕
+          </button>
+        </div>
+      </div>
 
       <!-- State 1: Loading -->
       <div v-if="isLoading" class="text-center py-12 text-slate-500">
@@ -180,12 +227,10 @@ onMounted(() => {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div v-for="club in clubs" :key="club.id"
             class="p-4 bg-white border border-slate-200 rounded-lg shadow-sm flex items-start justify-between gap-4">
-            <div>
-              <h2 class="text-lg font-semibold text-slate-900">{{ club.name }}</h2>
-              <p class="mt-1 text-sm text-slate-600">
-                {{ club.description || 'ไม่มีคำอธิบายเพิ่มเติม' }}
-              </p>
-            </div>
+            <RouterLink :to="`/clubs/${club.id}`"
+              class="text-lg font-semibold text-slate-900 hover:text-indigo-600 transition">
+              {{ club.name }}
+            </RouterLink>
 
             <div v-if="isAdmin" class="flex gap-2 shrink-0">
               <button @click="openEditForm(club)"
@@ -218,7 +263,7 @@ onMounted(() => {
     </div>
 
     <!-- Create / Edit Modal -->
-    <div v-if="showForm" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
+    <div v-if="showForm" @click.self="closeForm" class="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50">
       <div class="bg-white rounded-xl shadow-lg w-full max-w-md p-6">
         <h2 class="text-xl font-bold text-slate-900 mb-4">
           {{ editingId === null ? 'สร้างชมรมใหม่' : 'แก้ไขข้อมูลชมรม' }}
