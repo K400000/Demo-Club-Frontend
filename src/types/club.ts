@@ -16,3 +16,15 @@ export interface PaginatedResponse<T> {
     data: T[];
     meta: PaginationMeta;
 }
+
+export interface CreateClubPayload {
+    name: string;
+    description?: string | null;
+}
+
+export type UpdateClubPayload = Partial<CreateClubPayload>;
+
+export interface ClubDetailResponse {
+    message?: string;
+    data: Club;
+}
