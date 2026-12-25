@@ -10,3 +10,4 @@
 - Structured logging (`pino-http` with Request ID), `/health` endpoint, and Swagger UI (`/api-docs`)
 - Production deployment (Vercel + Render + Supabase) with SPA rewrite (`vercel.json`)
 - GitHub Actions CI workflows for automated build/check
+ 
