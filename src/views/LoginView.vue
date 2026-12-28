@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 
 const router = useRouter();
+const route = useRoute();
 const authStore = useAuthStore();
 
 const email = ref('');
@@ -16,7 +17,12 @@ async function handleLogin() {
     loading.value = true;
     try {
         await authStore.login({ email: email.value, password: password.value});
-        router.push('/clubs');
+        const redirect = typeof route.query.redirect === 'string' &&
+            route.query.redirect.startsWith('/') &&
+            !route.query.redirect.startsWith('//')
+            ? route.query.redirect
+            : '/clubs';
+        router.push(redirect);
     } catch (err: any) {
         errorMsg.value = err.response?.data?.message || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
     } finally {
@@ -64,6 +70,10 @@ async function handleLogin() {
           {{ loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ' }}
         </button>
       </form>
+      <p class="mt-5 text-center text-sm text-slate-500">
+        ยังไม่มีบัญชี?
+        <RouterLink to="/register" class="font-medium text-indigo-600 hover:text-indigo-800">สมัครสมาชิก</RouterLink>
+      </p>
     </div>
   </div>
 </template>

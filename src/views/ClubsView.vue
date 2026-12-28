@@ -178,6 +178,10 @@ onUnmounted(() => {
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <button @click="router.push('/events')"
+            class="px-4 py-2 text-sm font-medium text-indigo-700 border border-indigo-200 bg-white hover:bg-indigo-50 rounded-lg transition cursor-pointer">
+            กิจกรรม
+          </button>
           <button @click="fetchClubs(meta.page)"
             class="px-3 py-2 text-sm font-medium bg-orange-600 text-white rounded-lg hover:bg-orange-700 cursor-pointer">
             Refresh

@@ -17,7 +17,10 @@ A full-stack club management web application covering backend API development, d
 
 ## Key Features
 - **Authentication & Authorization:** Login, token refresh, and logout using HttpOnly cookies (`SameSite=None`, `Secure` in production) for cross-origin support between Vercel and Render.
+- **Member Registration:** Create a member account and select a club before signing in.
 - **Clubs CRUD & Detail View:** Create, read, update, and delete clubs with a dedicated detail page (`/clubs/:id`) and edge-case handling (invalid ID, 404 Not Found).
+- **Events:** Paginated event search, event details, registration, and (for admins) event creation, editing, and deletion.
+- **Club Roster:** Club details include paginated member lists and activities.
 - **Search & Debounce:** Club search filtering with a 350ms debounce and automatic reset to page 1 to prevent unnecessary API calls.
 - **UX Polish:** Custom global toast notifications (composable), modal dismissal via `Escape` or backdrop click, duplicate submit/delete prevention using `disabled` states, and a mobile-responsive layout.
 
